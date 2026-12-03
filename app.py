@@ -1,8 +1,8 @@
 import streamlit as st
 import numpy as np
 import random
-from gtts import gTTS
-import io
+import edge_tts
+import asyncio
 
 # Configuración visual de la página
 st.set_page_config(page_title="Cerebro Artificial con Voz", page_icon="🧠")
@@ -24,7 +24,7 @@ def frase_a_numeros(frase, vocab):
     palabras = limpiar_texto(frase)
     return np.array([1 if palabra in palabras else 0 for palabra in vocab])
 
-# --- 2. INICIALIZAR MEMORIA DE LA SESIÓN (Para que no olvide al recargar) ---
+# --- 2. INICIALIZAR MEMORIA DE LA SESIÓN ---
 if "inicializado" not in st.session_state:
     st.session_state.vocabulario = [
         "hola", "buenos", "dias", "quien", "eres", "como", "estas",
@@ -85,24 +85,26 @@ def entrenar_cerebro(epocas=4000):
 if "pesos_ocultos" not in st.session_state:
     entrenar_cerebro()
 
-# --- 3. BARRA LATERAL: IDENTIDAD Y VOZ ---
+# --- 3. BARRA LATERAL: IDENTIDAD Y VOZ DE SPEECH STUDIO ---
 with st.sidebar:
     st.header("⚙️ Identidad de tu IA")
-    nombre_ia = st.text_input("Nombre de la IA:", value="Chispa")
-    genero_ia = st.selectbox("Género:", ["Femenino (F)", "Masculino (M)", "Neutro (N)"])
+    nombre_ia = st.text_input("Nombre de la IA:", value="Code")
+    genero_ia = st.selectbox("Género:", ["Masculino (M)", "Femenino (F)", "Neutro (N)"])
+    id_voz = st.text_input("ID de Voz (Speech Studio):", value="es-EC-LuisNeural")
+    
     nombre_usuario = st.text_input("Tu nombre:", value="César")
     ciudad_usuario = st.text_input("Ubicación:", value="Santiago, Chile")
-    activar_voz = st.checkbox("🔊 Activar Voz (gTTS)", value=True)
+    activar_voz = st.checkbox("🔊 Activar Voz Neuronal", value=True)
     
     st.divider()
     st.metric("Nivel de Ánimo", f"{st.session_state.animo} / 100")
 
 if "Femenino" in genero_ia:
-    terminacion, estado_enojado, acento_voz = "a", "ENOJADA", "com.mx"
+    terminacion, estado_enojado = "a", "ENOJADA"
 elif "Masculino" in genero_ia:
-    terminacion, estado_enojado, acento_voz = "o", "ENOJADO", "es"
+    terminacion, estado_enojado = "o", "ENOJADO"
 else:
-    terminacion, estado_enojado, acento_voz = "e", "ENOJADE", "us"
+    terminacion, estado_enojado = "e", "ENOJADE"
 
 # --- 4. BANCOS DE RESPUESTAS ---
 chistes_buenos = [
@@ -144,11 +146,16 @@ bloques = {
     }
 }
 
-def generar_voz(texto, tld_dominio):
-    tts = gTTS(text=texto, lang='es', tld=tld_dominio)
-    fp = io.BytesIO()
-    tts.write_to_fp(fp)
-    return fp.getvalue()
+async def _crear_audio_edge(texto, voz):
+    comunicador = edge_tts.Communicate(texto, voz)
+    audio_bytes = b""
+    async for chunk in comunicador.stream():
+        if chunk["type"] == "audio":
+            audio_bytes += chunk["data"]
+    return audio_bytes
+
+def generar_voz(texto, voz_id):
+    return asyncio.run(_crear_audio_edge(texto, voz_id))
 
 # --- 5. MOSTRAR CHAT HISTÓRICO ---
 for msg in st.session_state.historial:
@@ -166,8 +173,8 @@ if mensaje:
     datos_msg = frase_a_numeros(mensaje, st.session_state.vocabulario)
     
     if np.sum(datos_msg) == 0:
-        respuesta = f"No conozco esas palabras todavía, {nombre_usuario}. ¡Prueba usar palabras que conozca o pídemelas en la próxima actualización!"
-        emocion_actual = "CURIOSA"
+        respuesta = f"No conozco esas palabras todavía, {nombre_usuario}."
+        emocion_actual = "CURIOSO"
     else:
         oculta = sigmoide(np.dot(datos_msg, st.session_state.pesos_ocultos))
         resultado = sigmoide(np.dot(oculta, st.session_state.pesos_salida))
@@ -192,12 +199,13 @@ if mensaje:
                           .replace("{ia}", nombre_ia)
                           .replace("{o_a}", terminacion)
                           .replace("{ciudad}", ciudad_usuario))
-if mensaje:
+                          
     texto_mostrar = f"**{nombre_ia} [{emocion_actual}]:** {respuesta}"
-    st.session_state.historial.append({"rol": "assistant", "texto": texto_mostrar})
+        st.session_state.historial.append({"rol": "assistant", "texto": texto_mostrar})
 
     with st.chat_message("assistant"):
         st.write(texto_mostrar)
         if activar_voz:
-            audio_bytes = generar_voz(respuesta, acento_voz)
+            audio_bytes = generar_voz(respuesta, id_voz)
             st.audio(audio_bytes, format="audio/mp3", autoplay=True)
+
