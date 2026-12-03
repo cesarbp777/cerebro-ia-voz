@@ -1,9 +1,5 @@
-import streamlit as st
-import numpy as np
-import random
-import edge_tts
-import asyncio
-from duckduckgo_search import DDGS
+import wikipedia
+import requests
 from google import genai
 
 st.set_page_config(page_title="Cerebro Artificial con Voz", page_icon="🧠")
