@@ -142,41 +142,51 @@ async def _crear_audio_edge(texto, voz):
         if chunk["type"] == "audio":
             audio_bytes += chunk["data"]
     return audio_bytes
-
-def generar_voz(texto, voz_id):
-    return asyncio.run(_crear_audio_edge(texto, voz_id))
-
 def investigar_en_internet(pregunta, nombre_ia, nivel_animo, usuario, ciudad):
-    resultados_web = []
+    p_lower = pregunta.lower()
+    
+    # 1. SI PREGUNTAS POR EL CLIMA O TEMPERATURA (Usa Open-Meteo gratis en tiempo real)
+    if any(palabra in p_lower for palabra in ["temperatura", "clima", "tiempo", "grados", "calor", "frio"]):
+        try:
+            # Busca coordenadas de la ciudad configurada (ej. Santiago)
+            ciudad_buscar = ciudad.split(",")[0].strip()
+            geo = requests.get(f"https://open-meteo.com{ciudad_buscar}&count=1&language=es").json()
+            lat = geo["results"][0]["latitude"]
+            lon = geo["results"][0]["longitude"]
+            nombre_lugar = geo["results"][0]["name"]
+            
+            clima = requests.get(f"https://open-meteo.com{lat}&longitude={lon}&current_weather=true").json()temp = clima["current_weather"]["temperature"]
+            viento = clima["current_weather"]["windspeed"]
+            return f"Ahora mismo en {nombre_lugar} hay {temp} grados Celsius, con vientos de {viento} kilómetros por hora, {usuario}."
+        except Exception:
+            pass
+
+    # 2. SI ES UNA PREGUNTA DE CONOCIMIENTO (Busca en Wikipedia en Español)
+    texto_wiki = ""
     try:
-        with DDGS() as ddgs:
-            busqueda = list(ddgs.text(pregunta, region="cl-es", max_results=2))
-            for r in busqueda:
-                resultados_web.append(r['body'])
+        wikipedia.set_lang("es")
+        # Limpiamos palabras de pregunta para buscar el tema central
+        tema = p_lower.replace("que es", "").replace("quien fue", "").replace("como funciona", "").replace("?", "").replace("¿", "").strip()
+        resultados = wikipedia.search(tema)
+        if resultados:
+            texto_wiki = wikipedia.summary(resultados[0], sentences=2)
     except Exception:
         pass
 
-    texto_crudo = " ".join(resultados_web) if resultados_web else "No encontré datos exactos en internet sobre eso."
-
+    # Si tienes GEMINI_API_KEY en Secrets, redacta la respuesta con la personalidad de Code
     if "GEMINI_API_KEY" in st.secrets:
         try:
             cliente = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
-            prompt = f"Eres {nombre_ia}, IA en {ciudad}. Responde en máximo 2 oraciones cortas para leer en voz alta usando esto: {texto_crudo}. Pregunta: {pregunta}"
+            prompt = f"Eres {nombre_ia}, IA en {ciudad}. Responde en máximo 2 oraciones cortas en español para leer en voz alta. Contexto: {texto_wiki}. Pregunta: {pregunta}"
             res = cliente.models.generate_content(model="gemini-2.5-flash", contents=prompt)
             return res.text
         except Exception:
             pass
 
-    resumen = texto_crudo[:280].rsplit(".", 1)[0] + "."
-    return f"Esto encontré en internet, {usuario}: {resumen}"
-
-
-for msg in st.session_state.historial:
-    with st.chat_message(msg["rol"]):
-        st.write(msg["texto"])
-
-mensaje = st.chat_input(f"Escríbele a {nombre_ia} o hazle una pregunta compleja...")
-
+    if texto_wiki:
+        return f"Según Wikipedia, {usuario}: {texto_wiki}"
+    return f"No encontré información exacta sobre eso en español, {usuario}, intenta preguntarlo con otras palabras."
+    
 if mensaje:
     st.session_state.historial.append({"rol": "user", "texto": mensaje})
     with st.chat_message("user"):
