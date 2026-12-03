@@ -1,5 +1,6 @@
 streamlit
 numpy
 edge-tts
-duckduckgo-search
+wikipedia
+requests
 google-genai
