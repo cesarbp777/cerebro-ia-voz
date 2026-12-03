@@ -199,7 +199,7 @@ if mensaje:
                           .replace("{ia}", nombre_ia)
                           .replace("{o_a}", terminacion)
                           .replace("{ciudad}", ciudad_usuario))
-        texto_mostrar = f"**{nombre_ia} [{emocion_actual}]:** {respuesta}"
+            texto_mostrar = f"**{nombre_ia} [{emocion_actual}]:** {respuesta}"
         st.session_state.historial.append({"rol": "assistant", "texto": texto_mostrar})
 
            with st.chat_message("assistant"):
