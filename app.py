@@ -154,7 +154,6 @@ def investigar_en_internet(pregunta, nombre_ia, nivel_animo, usuario, ciudad):
             lat = geo["results"][0]["latitude"]
             lon = geo["results"][0]["longitude"]
             nombre_lugar = geo["results"][0]["name"]
-            
             clima = requests.get(f"https://open-meteo.com{lat}&longitude={lon}&current_weather=true").json()temp = clima["current_weather"]["temperature"]
             viento = clima["current_weather"]["windspeed"]
             return f"Ahora mismo en {nombre_lugar} hay {temp} grados Celsius, con vientos de {viento} kilómetros por hora, {usuario}."
