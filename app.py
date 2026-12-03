@@ -151,23 +151,29 @@ def generar_voz(texto, voz_id):
     return asyncio.run(_crear_audio_edge(texto, voz_id))
 
 def investigar_en_internet(pregunta, nombre_ia, nivel_animo, usuario, ciudad):
-    resultados_web = ""
+    resultados_web = []
     try:
         with DDGS() as ddgs:
-            busqueda = list(ddgs.text(pregunta, region="cl-es", max_results=3))
-            resultados_web = "\n".join([f"- {r['title']}: {r['body']}" for r in busqueda])
+            busqueda = list(ddgs.text(pregunta, region="cl-es", max_results=2))
+            for r in busqueda:
+                resultados_web.append(r['body'])
     except Exception:
-        resultados_web = "Sin conexión al buscador, usando conocimiento general."
+        pass
 
-    cliente = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
-    prompt = f"""
-    Eres {nombre_ia}, una IA creada en Python por {usuario} en {ciudad}. Tu nivel de ánimo es {nivel_animo} (-100 enojado a +100 feliz).
-    Responde de forma clara, directa y en máximo 3 oraciones cortas (ideal para leer en voz alta) usando esta información de internet:
-    {resultados_web}
-    Pregunta: {pregunta}
-    """
-    res = cliente.models.generate_content(model="gemini-2.5-flash", contents=prompt)
-    return res.text
+    texto_crudo = " ".join(resultados_web) if resultados_web else "No encontré datos exactos en internet sobre eso."
+
+    if "GEMINI_API_KEY" in st.secrets:
+        try:
+            cliente = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
+            prompt = f"Eres {nombre_ia}, IA en {ciudad}. Responde en máximo 2 oraciones cortas para leer en voz alta usando esto: {texto_crudo}. Pregunta: {pregunta}"
+            res = cliente.models.generate_content(model="gemini-2.5-flash", contents=prompt)
+            return res.text
+        except Exception:
+            pass
+
+    resumen = texto_crudo[:280].rsplit(".", 1)[0] + "."
+    return f"Esto encontré en internet, {usuario}: {resumen}"
+
 
 for msg in st.session_state.historial:
     with st.chat_message(msg["rol"]):
