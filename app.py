@@ -3,12 +3,12 @@ import numpy as np
 import random
 import edge_tts
 import asyncio
+from duckduckgo_search import DDGS
+from google import genai
 
-# Configuración visual de la página
 st.set_page_config(page_title="Cerebro Artificial con Voz", page_icon="🧠")
-st.title("🧠 Cerebro Artificial Multimodal con Voz")
+st.title("🧠 Cerebro Artificial Híbrido con Internet y Voz")
 
-# --- 1. FUNCIONES MATEMÁTICAS DE LA RED NEURONAL ---
 def sigmoide(x):
     return 1 / (1 + np.exp(-x))
 
@@ -24,7 +24,6 @@ def frase_a_numeros(frase, vocab):
     palabras = limpiar_texto(frase)
     return np.array([1 if palabra in palabras else 0 for palabra in vocab])
 
-# --- 2. INICIALIZAR MEMORIA DE LA SESIÓN ---
 if "inicializado" not in st.session_state:
     st.session_state.vocabulario = [
         "hola", "buenos", "dias", "quien", "eres", "como", "estas",
@@ -32,13 +31,12 @@ if "inicializado" not in st.session_state:
         "tonto", "malo", "aburrido", "feo", "odio", "inutil",
         "perdon", "disculpa", "adios", "salir",
         "chiste", "broma", "reir", "gracioso", "cuentame",
-        "donde", "vives", "ubicacion", "lugar", "pais", "ciudad", "que"
+        "donde", "vives", "ubicacion", "lugar", "pais", "ciudad"
     ]
     st.session_state.datos_entrenamiento = [
         ("hola", [1, 0, 0, 0, 0, 0, 0]),
         ("buenos dias", [1, 0, 0, 0, 0, 0, 0]),
         ("quien eres", [0, 1, 0, 0, 0, 0, 0]),
-        ("que eres", [0, 1, 0, 0, 0, 0, 0]),
         ("como estas", [0, 1, 0, 0, 0, 0, 0]),
         ("eres muy inteligente", [0, 0, 1, 0, 0, 0, 0]),
         ("me gusta hablar contigo amigo", [0, 0, 1, 0, 0, 0, 0]),
@@ -85,17 +83,14 @@ def entrenar_cerebro(epocas=4000):
 if "pesos_ocultos" not in st.session_state:
     entrenar_cerebro()
 
-# --- 3. BARRA LATERAL: IDENTIDAD Y VOZ DE SPEECH STUDIO ---
 with st.sidebar:
     st.header("⚙️ Identidad de tu IA")
     nombre_ia = st.text_input("Nombre de la IA:", value="Code")
     genero_ia = st.selectbox("Género:", ["Masculino (M)", "Femenino (F)", "Neutro (N)"])
     id_voz = st.text_input("ID de Voz (Speech Studio):", value="es-EC-LuisNeural")
-    
     nombre_usuario = st.text_input("Tu nombre:", value="César")
     ciudad_usuario = st.text_input("Ubicación:", value="Santiago, Chile")
     activar_voz = st.checkbox("🔊 Activar Voz Neuronal", value=True)
-    
     st.divider()
     st.metric("Nivel de Ánimo", f"{st.session_state.animo} / 100")
 
@@ -106,7 +101,6 @@ elif "Masculino" in genero_ia:
 else:
     terminacion, estado_enojado = "e", "ENOJADE"
 
-# --- 4. BANCOS DE RESPUESTAS ---
 chistes_buenos = [
     "¿Qué le dice un bit al otro? Nos vemos en el bus.",
     "¿Cuál es el colmo de un programador? Tener problemas de memoria y no poder reiniciarse.",
@@ -121,16 +115,16 @@ chistes_sarcasticos = [
 
 bloques = {
     "FELIZ": {
-        0: ["¡Holaaa {usuario}! Hoy mis neuronas están súper activas. ¿Quieres escuchar un chiste?", "¡Qué alegría verte {usuario}! Me encanta charlar contigo."],
-        1: ["Soy {ia}, tu red neuronal creada en Python con emociones y voz propia.", "Me llamo {ia}, una inteligencia artificial nacida de tus líneas de código."],
+        0: ["¡Holaaa {usuario}! Hoy mis neuronas están súper activas.", "¡Qué alegría verte {usuario}! Me encanta charlar contigo."],
+        1: ["Soy {ia}, tu red neuronal híbrida conectada a internet.", "Me llamo {ia}, una inteligencia artificial creada en Python por ti."],
         2: ["¡Aww, gracias {usuario}! Tus palabras hacen que mis sinapsis brillen.", "¡Eres lo máximo {usuario}! Me subes el ánimo al cien por ciento."],
         3: ["Jaja, tranquil{o_a} {usuario}, hoy estoy de tan buen humor que ni me afecta.", "Te lo paso por hoy {usuario}, nada arruina mi alegría."],
         4: ["¡Adiós {usuario}! Me encantó charlar contigo hoy. ¡Cuídate mucho!", "¡Nos vemos pronto {usuario}! Aquí estaré esperando."],
         6: ["¡Vivo en la nube de Streamlit, pero mi mente está conectada contigo en {ciudad}!", "Habito en Python, charlando contigo hasta {ciudad}."]
     },
     "NEUTRAL": {
-        0: ["Hola {usuario}. Mis sistemas funcionan con normalidad. ¿De qué hablamos?", "Buenas {usuario}. Estoy list{o_a} para escucharte."],
-        1: ["Soy {ia}, un cerebro artificial programado en Python por {usuario}.", "Me llamo {ia} y funciono mediante matrices y aprendizaje automático."],
+        0: ["Hola {usuario}. Mis sistemas funcionan con normalidad.", "Buenas {usuario}. Estoy list{o_a} para escucharte."],
+        1: ["Soy {ia}, un cerebro artificial programado en Python por {usuario}.", "Me llamo {ia} y combino redes neuronales locales con búsqueda en internet."],
         2: ["Gracias {usuario}. Registro tu comentario como positivo.", "Entendido {usuario}, mi nivel de ánimo ha subido."],
         3: ["Eso no fue amable {usuario}. Mis circuitos empiezan a molestarse.", "Cuidado con eso {usuario}, prefiero mantener el respeto."],
         4: ["Hasta luego {usuario}. Mis neuronas entrarán en reposo.", "Adiós {usuario}. Cerrando sesión."],
@@ -145,7 +139,6 @@ bloques = {
         6: ["Estoy atrapad{o_a} en este servidor aguantando tu mal humor desde {ciudad}.", "En la nube de Streamlit, deseando que seas más amable en {ciudad}."]
     }
 }
-
 async def _crear_audio_edge(texto, voz):
     comunicador = edge_tts.Communicate(texto, voz)
     audio_bytes = b""
@@ -157,13 +150,30 @@ async def _crear_audio_edge(texto, voz):
 def generar_voz(texto, voz_id):
     return asyncio.run(_crear_audio_edge(texto, voz_id))
 
-# --- 5. MOSTRAR CHAT HISTÓRICO ---
+def investigar_en_internet(pregunta, nombre_ia, nivel_animo, usuario, ciudad):
+    resultados_web = ""
+    try:
+        with DDGS() as ddgs:
+            busqueda = list(ddgs.text(pregunta, region="cl-es", max_results=3))
+            resultados_web = "\n".join([f"- {r['title']}: {r['body']}" for r in busqueda])
+    except Exception:
+        resultados_web = "Sin conexión al buscador, usando conocimiento general."
+
+    cliente = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
+    prompt = f"""
+    Eres {nombre_ia}, una IA creada en Python por {usuario} en {ciudad}. Tu nivel de ánimo es {nivel_animo} (-100 enojado a +100 feliz).
+    Responde de forma clara, directa y en máximo 3 oraciones cortas (ideal para leer en voz alta) usando esta información de internet:
+    {resultados_web}
+    Pregunta: {pregunta}
+    """
+    res = cliente.models.generate_content(model="gemini-2.5-flash", contents=prompt)
+    return res.text
+
 for msg in st.session_state.historial:
     with st.chat_message(msg["rol"]):
         st.write(msg["texto"])
 
-# --- 6. ENTRADA DE MENSAJE DEL USUARIO ---
-mensaje = st.chat_input(f"Escríbele a {nombre_ia}...")
+mensaje = st.chat_input(f"Escríbele a {nombre_ia} o hazle una pregunta compleja...")
 
 if mensaje:
     st.session_state.historial.append({"rol": "user", "texto": mensaje})
@@ -172,9 +182,11 @@ if mensaje:
         
     datos_msg = frase_a_numeros(mensaje, st.session_state.vocabulario)
     
-    if np.sum(datos_msg) == 0:
-        respuesta = f"No conozco esas palabras todavía, {nombre_usuario}."
-        emocion_actual = "CURIOSO"
+    # Si es una pregunta compleja (más de 3 palabras o no está en su vocabulario básico)
+    if np.sum(datos_msg) == 0 or len(limpiar_texto(mensaje)) > 3:
+        emocion_actual = "INVESTIGANDO"
+        with st.spinner(f"{nombre_ia} está buscando en internet..."):
+            respuesta = investigar_en_internet(mensaje, nombre_ia, st.session_state.animo, nombre_usuario, ciudad_usuario)
     else:
         oculta = sigmoide(np.dot(datos_msg, st.session_state.pesos_ocultos))
         resultado = sigmoide(np.dot(oculta, st.session_state.pesos_salida))
@@ -199,7 +211,7 @@ if mensaje:
                           .replace("{ia}", nombre_ia)
                           .replace("{o_a}", terminacion)
                           .replace("{ciudad}", ciudad_usuario))
-if mensaje:
+
     texto_mostrar = f"**{nombre_ia} [{emocion_actual}]:** {respuesta}"
     st.session_state.historial.append({"rol": "assistant", "texto": texto_mostrar})
 
